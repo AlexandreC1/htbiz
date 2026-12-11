@@ -1,8 +1,7 @@
 name: Keep Supabase Alive
 on:
   schedule:
-    # Runs every 3 days so the Supabase free project does not pause for inactivity.
-    - cron: '0 8 */3 * *'
+    - cron: '17 6,18 * * *'
   workflow_dispatch: # Allow manual trigger
 jobs:
   ping:
@@ -27,8 +26,9 @@ jobs:
         run: |
           supabase_url="${SUPABASE_URL%/}"
 
-          for attempt in 1 2 3 4 5; do
-            if response=$(curl --silent --show-error --location \
+          query_supabase() {
+            local code
+            if code=$(curl --silent --show-error --location \
               --connect-timeout 15 \
               --max-time 45 \
               --output /tmp/body.txt \
@@ -36,31 +36,37 @@ jobs:
               "$supabase_url/rest/v1/businesses?select=id&limit=1" \
               -H "apikey: $SUPABASE_ANON_KEY" \
               -H "Authorization: Bearer $SUPABASE_ANON_KEY"); then
-              :
+              echo "$code"
             else
-              # With `set -e`, curl's nonzero exit would otherwise terminate
-              # the job here before the retries below can run (e.g. DNS).
-              response=000
               : > /tmp/body.txt
+              echo 000
             fi
+          }
 
+          alive=false
+          for attempt in 1 2 3 4 5; do
+            response=$(query_supabase)
             echo "Attempt $attempt response code: $response"
-
-            if [[ "$response" =~ ^2[0-9][0-9]$|^3[0-9][0-9]$ ]]; then
-              echo "Supabase project is alive"
-              exit 0
+            if [[ "$response" =~ ^[23][0-9][0-9]$ ]]; then
+              alive=true
+              break
             fi
-
             echo "Response body:"
             if [ -s /tmp/body.txt ]; then
               cat /tmp/body.txt
             fi
-
             if [ "$attempt" -lt 5 ]; then
-              echo "Ping failed; waiting before retrying in case the project is waking up."
               sleep 30
             fi
           done
 
-          echo "::error::Ping failed after 5 attempts"
-          exit 1
+          if [ "$alive" != true ]; then
+            echo "::error::Ping failed after 5 attempts. The project may be paused: resume it in the Supabase dashboard."
+            exit 1
+          fi
+
+          for extra in 1 2; do
+            sleep 20
+            echo "Extra query $extra response code: $(query_supabase)"
+          done
+          echo "Supabase project is alive"
