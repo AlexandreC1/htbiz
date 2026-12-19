@@ -8,16 +8,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
     steps:
       - name: Check secrets are set
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then
             echo "::error::SUPABASE_DB_URL secret is missing or empty"
-            exit 1
-          fi
-          if [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "::error::BACKUP_PASSPHRASE secret is missing or empty"
             exit 1
           fi
 
@@ -37,7 +32,7 @@ jobs:
           name="htbiz-db-$(date -u +%Y-%m-%d)"
           echo "BACKUP_NAME=$name" >> "$GITHUB_ENV"
           tar -czf "$name.tar.gz" -C backup .
-          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
+          printf '%s' "$SUPABASE_DB_URL" | gpg --batch --yes --pinentry-mode loopback \
             --passphrase-fd 0 --symmetric --cipher-algo AES256 \
             --output "$name.tar.gz.gpg" "$name.tar.gz"
 
