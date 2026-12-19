@@ -7,7 +7,6 @@ import '../../widgets/app_toast.dart';
 import '../../services/app_exception.dart';
 import '../../services/business_service.dart';
 import '../../services/localization_service.dart';
-import '../business/owner_dashboard_screen.dart';
 import '../main_shell.dart';
 import 'login_screen.dart';
 
@@ -36,9 +35,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
             FadeSlideRoute(
-              page: role == 'business_owner'
-                  ? const OwnerDashboardScreen()
-                  : const MainShell(),
+              page: MainShell(
+                openDashboard: role == 'business_owner',
+              ),
             ),
             (route) => false,
           );

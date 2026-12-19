@@ -12,7 +12,6 @@ import '../../widgets/app_toast.dart';
 import '../../widgets/htbiz_logo.dart';
 import '../../services/business_service.dart';
 import '../../services/localization_service.dart';
-import '../business/owner_dashboard_screen.dart';
 import '../main_shell.dart';
 import 'signup_screen.dart';
 import 'forgot_password_screen.dart';
@@ -105,9 +104,9 @@ class _LoginScreenState extends State<LoginScreen>
           if (mounted) {
             Navigator.of(context).pushAndRemoveUntil(
               FadeSlideRoute(
-                page: pendingRole == 'business_owner'
-                    ? const OwnerDashboardScreen()
-                    : const MainShell(),
+                page: MainShell(
+                  openDashboard: pendingRole == 'business_owner',
+                ),
               ),
               (route) => false,
             );

@@ -13,7 +13,9 @@ import 'profile/profile_screen.dart';
 import 'business/owner_dashboard_screen.dart';
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  const MainShell({super.key, this.openDashboard = false});
+
+  final bool openDashboard;
 
   @override
   State<MainShell> createState() => MainShellState();
@@ -25,6 +27,7 @@ class MainShellState extends State<MainShell> {
   UserProfile? _userProfile;
   int _unreadNotifications = 0;
   int get unreadNotifications => _unreadNotifications;
+  late bool _pendingDashboard = widget.openDashboard;
 
   // Keys to preserve tab state
   final _homeKey = const PageStorageKey('home');
@@ -50,10 +53,14 @@ class MainShellState extends State<MainShell> {
         _businessService.getUnreadNotificationCount(user.id),
       ]);
       if (mounted) {
+        final openDashboard = _pendingDashboard;
+        _pendingDashboard = false;
         setState(() {
           _userProfile = results[0] as UserProfile?;
           _unreadNotifications = results[1] as int;
+          if (openDashboard && _isBusinessOwner) _currentIndex = 2;
         });
+        if (openDashboard && _isBusinessOwner) _trackTab();
       }
     }
   }
