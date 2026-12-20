@@ -9,18 +9,23 @@ jobs:
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
-      - name: Check secrets are set
+      - name: Check secret is set
+        id: secret
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "::error::SUPABASE_DB_URL secret is missing or empty"
-            exit 1
+            echo "::notice::SUPABASE_DB_URL secret is not set yet, so no backup was made this time"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: supabase/setup-cli@v1
+        if: steps.secret.outputs.ready == 'true'
         with:
           version: latest
 
       - name: Dump database
+        if: steps.secret.outputs.ready == 'true'
         run: |
           mkdir -p backup
           supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/roles.sql --role-only
@@ -28,6 +33,7 @@ jobs:
           supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only
 
       - name: Encrypt backup
+        if: steps.secret.outputs.ready == 'true'
         run: |
           name="htbiz-db-$(date -u +%Y-%m-%d)"
           echo "BACKUP_NAME=$name" >> "$GITHUB_ENV"
@@ -37,6 +43,7 @@ jobs:
             --output "$name.tar.gz.gpg" "$name.tar.gz"
 
       - uses: actions/upload-artifact@v4
+        if: steps.secret.outputs.ready == 'true'
         with:
           name: ${{ env.BACKUP_NAME }}
           path: ${{ env.BACKUP_NAME }}.tar.gz.gpg
