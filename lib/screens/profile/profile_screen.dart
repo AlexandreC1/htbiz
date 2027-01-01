@@ -13,6 +13,7 @@ import '../../services/localization_service.dart';
 import '../../services/push_notification_service.dart';
 import '../auth/login_screen.dart';
 import '../main_shell.dart';
+import '../admin/admin_desk_screen.dart';
 import 'blocked_users_screen.dart';
 import 'delete_account_dialog.dart';
 import 'usage_settings_screen.dart';
@@ -326,6 +327,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         context,
                         MaterialPageRoute<void>(
                             builder: (_) => const UsageDashboardScreen())),
+                  ),
+                if (_isAdmin)
+                  ListTile(
+                    leading: const Icon(Icons.gavel_outlined),
+                    title: Text(localization.t('moderation_desk')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AdminDeskScreen())),
                   ),
                 if (!isGuest)
                   ListTile(
