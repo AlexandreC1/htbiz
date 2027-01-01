@@ -379,6 +379,13 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     ]);
   }
 
+  String _rejectionText(Business business, LocalizationService localization) {
+    final note = business.verificationNote?.trim() ?? '';
+    final rejected = localization.t('verification_rejected');
+    if (note.isEmpty) return rejected;
+    return '$rejected\n${localization.t('verification_reason')}: $note';
+  }
+
   Widget _buildBusinessTile(
       Business business, LocalizationService localization) {
     final favCount = _favoriteCounts[business.id] ?? 0;
@@ -519,7 +526,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   Expanded(
                     child: Text(
                       business.verificationStatus == 'rejected'
-                          ? localization.t('verification_rejected')
+                          ? _rejectionText(business, localization)
                           : localization.t('not_verified_hint'),
                       style: TextStyle(
                         fontSize: 12,

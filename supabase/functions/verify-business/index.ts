@@ -1,8 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 
-const ADMIN_EMAILS = Deno.env.get("ADMIN_EMAILS")?.split(",") ?? [];
-
 serve(async (req: Request) => {
   // CORS
   if (req.method === "OPTIONS") {
@@ -44,20 +42,14 @@ serve(async (req: Request) => {
     // Use service role client for the admin check and the update (bypasses RLS)
     const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Authorise against the public.admins table, falling back to the
-    // ADMIN_EMAILS env var. The env var alone meant the database itself had no
-    // record of who is an admin, so an admin could not be granted or revoked
-    // without a redeploy.
+    // Authorise against the public.admins table only.
     const { data: adminRow } = await adminClient
       .from("admins")
       .select("user_id")
       .eq("user_id", user.id)
       .maybeSingle();
 
-    const isAdmin = adminRow !== null ||
-      (user.email != null && ADMIN_EMAILS.includes(user.email));
-
-    if (!isAdmin) {
+    if (adminRow === null) {
       return new Response(JSON.stringify({ error: "Forbidden: admin only" }), {
         status: 403,
         headers: { "Content-Type": "application/json" },
@@ -99,6 +91,19 @@ serve(async (req: Request) => {
         JSON.stringify({ error: "Business not found or not in pending state" }),
         { status: 404, headers: { "Content-Type": "application/json" } }
       );
+    }
+
+    const { error: logError } = await adminClient
+      .from("moderation_actions")
+      .insert({
+        admin_id: user.id,
+        action: action === "approve" ? "verify_business" : "reject_business",
+        target_type: "business",
+        target_id: business.id,
+        note,
+      });
+    if (logError) {
+      console.error("verify-business audit log error", logError);
     }
 
     // Notify the business owner

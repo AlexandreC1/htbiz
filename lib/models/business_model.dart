@@ -17,6 +17,7 @@ class Business {
   final DateTime createdAt;
   final String verificationStatus; // 'none', 'pending', 'verified', 'rejected'
   final String? patentDocUrl;
+  final String? verificationNote;
 
   Business({
     required this.id,
@@ -37,6 +38,7 @@ class Business {
     required this.createdAt,
     this.verificationStatus = 'none',
     this.patentDocUrl,
+    this.verificationNote,
   });
 
   factory Business.fromJson(Map<String, dynamic> json) {
@@ -59,6 +61,7 @@ class Business {
       createdAt: DateTime.parse(json['created_at'] as String),
       verificationStatus: json['verification_status'] as String? ?? 'none',
       patentDocUrl: json['patent_doc_url'] as String?,
+      verificationNote: json['verification_note'] as String?,
     );
   }
 
@@ -105,6 +108,7 @@ class Business {
     DateTime? createdAt,
     String? verificationStatus,
     String? patentDocUrl,
+    String? verificationNote,
   }) {
     return Business(
       id: id ?? this.id,
@@ -125,6 +129,7 @@ class Business {
       createdAt: createdAt ?? this.createdAt,
       verificationStatus: verificationStatus ?? this.verificationStatus,
       patentDocUrl: patentDocUrl ?? this.patentDocUrl,
+      verificationNote: verificationNote ?? this.verificationNote,
     );
   }
 }
