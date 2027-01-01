@@ -1622,7 +1622,7 @@ class _BusinessDetailScreenState extends State<BusinessDetailScreen> {
                                 itemBuilder: (context, index) {
                                   final review = _reviews[index];
                                   final isMine =
-                                      !isGuest && review.userId == user?.id;
+                                      !isGuest && review.userId == user.id;
                                   return _ReviewCard(
                                     key: ValueKey(review.id),
                                     review: review,
