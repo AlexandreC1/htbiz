@@ -127,6 +127,14 @@ run_sql "Account deletion cascades idempotency" \
         "$ROOT/supabase/migrations/20261111000000_account_deletion.sql"
 run_sql "Account deletion assertions" \
         "$HERE/09_account_deletion_assertion.sql"
+run_sql "Reports, blocks and moderation seed" \
+        "$HERE/10_moderation_seed.sql"
+run_sql "Reports, blocks and moderation" \
+        "$ROOT/supabase/migrations/20261112000000_reports_blocks_moderation.sql"
+run_sql "Reports, blocks and moderation idempotency" \
+        "$ROOT/supabase/migrations/20261112000000_reports_blocks_moderation.sql"
+run_sql "Reports, blocks and moderation assertions" \
+        "$HERE/10_moderation_assertion.sql"
 
 echo
 echo "==> All migrations applied and all assertions passed."
