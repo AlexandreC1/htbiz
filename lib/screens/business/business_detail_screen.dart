@@ -12,9 +12,11 @@ import '../../models/business_image_model.dart';
 import '../../models/review_model.dart';
 import '../../services/business_service.dart';
 import '../../services/app_exception.dart';
+import '../../services/moderation_service.dart';
 import '../../services/usage_analytics_service.dart';
 import '../../services/localization_service.dart';
 import '../../services/http_json.dart';
+import '../../widgets/report_sheet.dart';
 import 'edit_business_screen.dart';
 import '../auth/login_screen.dart';
 import '../../config/maps_config.dart';
@@ -33,6 +35,7 @@ class BusinessDetailScreen extends StatefulWidget {
 
 class _BusinessDetailScreenState extends State<BusinessDetailScreen> {
   final BusinessService _businessService = BusinessService();
+  final ModerationService _moderationService = ModerationService();
   Business? _business;
   List<Review> _reviews = [];
   List<BusinessImage> _galleryImages = [];
@@ -241,6 +244,58 @@ class _BusinessDetailScreenState extends State<BusinessDetailScreen> {
         '${_business!.phone != null ? '\n📞 ${_business!.phone}' : ''}'
         '${_business!.whatsapp != null ? '\n💬 WhatsApp: ${_business!.whatsapp}' : ''}';
     Share.share(text, subject: _business!.name);
+  }
+
+  Future<void> _reportTarget(String targetType, String targetId) async {
+    final user = supabase.auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      final localization =
+          Provider.of<LocalizationService>(context, listen: false);
+      AppToast.warning(context, localization.t('sign_in_to_report'));
+      return;
+    }
+    await showReportSheet(context, targetType: targetType, targetId: targetId);
+  }
+
+  Future<void> _blockReviewer(Review review) async {
+    final localization =
+        Provider.of<LocalizationService>(context, listen: false);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(localization.t('block_user_title')),
+        content: Text(localization.t('block_user_message')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(localization.t('cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(localization.t('block_confirm')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _moderationService.blockUser(
+        review.userId,
+        businessId: widget.businessId,
+      );
+      if (!mounted) return;
+      setState(() => _reviews.removeWhere((r) => r.userId == review.userId));
+      AppToast.success(context, localization.t('user_blocked'));
+    } catch (e) {
+      if (mounted) {
+        AppToast.error(context, AppException.from(e).message);
+      }
+    }
   }
 
   void _showOwnerReplyDialog(Review review) {
@@ -886,7 +941,11 @@ class _BusinessDetailScreenState extends State<BusinessDetailScreen> {
                   : null;
 
           return GestureDetector(
-            onTap: () => _showFullImageDialog(context, imageUrl),
+            onTap: () => _showFullImageDialog(
+              context,
+              imageUrl,
+              reportImage: isOwner ? null : galleryImage,
+            ),
             onLongPress: (isOwner && !isMainImage && galleryImage != null)
                 ? () => _confirmDeletePhoto(galleryImage)
                 : null,
@@ -1026,7 +1085,13 @@ class _BusinessDetailScreenState extends State<BusinessDetailScreen> {
     }
   }
 
-  void _showFullImageDialog(BuildContext context, String imageUrl) {
+  void _showFullImageDialog(
+    BuildContext context,
+    String imageUrl, {
+    BusinessImage? reportImage,
+  }) {
+    final localization =
+        Provider.of<LocalizationService>(context, listen: false);
     showDialog(
       context: context,
       builder: (context) => Dialog(
@@ -1063,6 +1128,29 @@ class _BusinessDetailScreenState extends State<BusinessDetailScreen> {
                 ),
               ),
             ),
+            if (reportImage != null)
+              Positioned(
+                top: 40,
+                left: 20,
+                child: Tooltip(
+                  message: localization.t('report_photo'),
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.pop(context);
+                      _reportTarget('business_image', reportImage.id);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: const BoxDecoration(
+                        color: Colors.black54,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.flag_outlined,
+                          color: Colors.white, size: 24),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1073,6 +1161,7 @@ class _BusinessDetailScreenState extends State<BusinessDetailScreen> {
   Widget build(BuildContext context) {
     final user = supabase.auth.currentUser;
     final isOwner = user != null && _business?.ownerId == user.id;
+    final isGuest = user == null || user.isAnonymous;
     final localization = Provider.of<LocalizationService>(context);
 
     return Scaffold(
@@ -1143,6 +1232,24 @@ class _BusinessDetailScreenState extends State<BusinessDetailScreen> {
                                 _showDeleteConfirmation();
                               }
                             },
+                          ),
+                        if (!isOwner)
+                          PopupMenuButton<String>(
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: 'report',
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.flag_outlined,
+                                        color: Colors.red),
+                                    const SizedBox(width: 8),
+                                    Text(localization.t('report_business')),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            onSelected: (_) =>
+                                _reportTarget('business', _business!.id),
                           ),
                       ],
                     ),
@@ -1514,11 +1621,21 @@ class _BusinessDetailScreenState extends State<BusinessDetailScreen> {
                                 itemCount: _reviews.length,
                                 itemBuilder: (context, index) {
                                   final review = _reviews[index];
+                                  final isMine =
+                                      !isGuest && review.userId == user?.id;
                                   return _ReviewCard(
+                                    key: ValueKey(review.id),
                                     review: review,
                                     isOwner: isOwner,
                                     onReply: () =>
                                         _showOwnerReplyDialog(review),
+                                    onReport: isMine
+                                        ? null
+                                        : () =>
+                                            _reportTarget('review', review.id),
+                                    onBlock: isGuest || isMine
+                                        ? null
+                                        : () => _blockReviewer(review),
                                     businessService: _businessService,
                                   );
                                 },
@@ -1537,12 +1654,17 @@ class _ReviewCard extends StatefulWidget {
   final Review review;
   final bool isOwner;
   final VoidCallback onReply;
+  final VoidCallback? onReport;
+  final VoidCallback? onBlock;
   final BusinessService businessService;
 
   const _ReviewCard({
+    super.key,
     required this.review,
     required this.isOwner,
     required this.onReply,
+    this.onReport,
+    this.onBlock,
     required this.businessService,
   });
 
@@ -1697,8 +1819,63 @@ class _ReviewCardState extends State<_ReviewCard> {
                     ],
                   ),
                 ),
+                if (widget.onReport != null || widget.onBlock != null)
+                  PopupMenuButton<String>(
+                    icon: Icon(Icons.more_vert, color: Colors.grey[600]),
+                    itemBuilder: (context) => [
+                      if (widget.onReport != null)
+                        PopupMenuItem(
+                          value: 'report',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.flag_outlined,
+                                  color: Colors.red),
+                              const SizedBox(width: 8),
+                              Text(localization.t('report_review')),
+                            ],
+                          ),
+                        ),
+                      if (widget.onBlock != null)
+                        PopupMenuItem(
+                          value: 'block',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.block, color: Colors.red),
+                              const SizedBox(width: 8),
+                              Text(localization.t('block_user')),
+                            ],
+                          ),
+                        ),
+                    ],
+                    onSelected: (value) {
+                      if (value == 'report') {
+                        widget.onReport?.call();
+                      } else if (value == 'block') {
+                        widget.onBlock?.call();
+                      }
+                    },
+                  ),
               ],
             ),
+
+            if (review.isHidden) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.visibility_off,
+                      size: 14, color: Colors.orange[800]),
+                  const SizedBox(width: 4),
+                  Text(
+                    localization.t('review_hidden_by_moderation'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.orange[800],
+                    ),
+                  ),
+                ],
+              ),
+            ],
 
             // Review comment
             if (review.comment != null && review.comment!.isNotEmpty) ...[

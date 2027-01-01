@@ -16,6 +16,9 @@ const Map<String, String> _limitMessageKeys = {
   'HT003': 'error_business_daily_limit',
   'HT004': 'error_business_unverified_limit',
   'HT005': 'error_like_limit',
+  'HT006': 'error_account_banned',
+  'HT007': 'error_report_own_content',
+  'HT008': 'error_report_limit',
 };
 
 /// What went wrong, in terms the UI can branch on.

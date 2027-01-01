@@ -15,6 +15,7 @@ class Review {
   final DateTime createdAt;
   final bool isVerifiedVisit;
   final bool isAnonymous;
+  final DateTime? hiddenAt;
 
   String? userName;
   String? userEmail;
@@ -36,11 +37,14 @@ class Review {
     required this.createdAt,
     this.isVerifiedVisit = false,
     this.isAnonymous = false,
+    this.hiddenAt,
     this.userName,
     this.userEmail,
     this.likesCount = 0,
     this.isLikedByMe = false,
   });
+
+  bool get isHidden => hiddenAt != null;
 
   /// Returns the combined list of image URLs: new image_urls first, falling back
   /// to the legacy image_url if the array is empty. Always safe to iterate.
@@ -71,6 +75,9 @@ class Review {
       createdAt: DateTime.parse(json['created_at'] as String),
       isVerifiedVisit: json['is_verified_visit'] as bool? ?? false,
       isAnonymous: json['is_anonymous'] as bool? ?? false,
+      hiddenAt: json['hidden_at'] != null
+          ? DateTime.parse(json['hidden_at'] as String)
+          : null,
       userName: json['user_name'] as String?,
       userEmail: json['user_email'] as String?,
     );
@@ -104,6 +111,7 @@ class Review {
     DateTime? createdAt,
     bool? isVerifiedVisit,
     bool? isAnonymous,
+    DateTime? hiddenAt,
     String? userName,
     String? userEmail,
     int? likesCount,
@@ -122,6 +130,7 @@ class Review {
       createdAt: createdAt ?? this.createdAt,
       isVerifiedVisit: isVerifiedVisit ?? this.isVerifiedVisit,
       isAnonymous: isAnonymous ?? this.isAnonymous,
+      hiddenAt: hiddenAt ?? this.hiddenAt,
       userName: userName ?? this.userName,
       userEmail: userEmail ?? this.userEmail,
       likesCount: likesCount ?? this.likesCount,
