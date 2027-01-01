@@ -2,8 +2,9 @@ name: Security
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   schedule:
     - cron: '23 8 * * 1'
   workflow_dispatch:
@@ -18,6 +19,7 @@ concurrency:
 jobs:
   secret-scan:
     name: Scan repository history for leaked secrets
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -47,7 +49,7 @@ jobs:
 
   dependency-scan-pr:
     name: Scan PR dependencies for newly introduced vulnerabilities
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     permissions:
       actions: read
       security-events: write
@@ -61,6 +63,7 @@ jobs:
 
   codeql:
     name: CodeQL static analysis
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -81,7 +84,7 @@ jobs:
 
   dependency-review:
     name: Review dependency changes in pull requests
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
